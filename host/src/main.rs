@@ -285,11 +285,18 @@ fn main() {
             s => { o.apk = s.into(); i -= 1; }
         }
     }
-    // the system image lies next to the program, or at the top of the source tree
+    // the system image lies next to the program, at the top of the source tree, or where
+    // a package of it keeps it (/usr/share/tinydroid when the program is /usr/bin/tinydroid)
     let exe = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).unwrap_or_default();
-    let home = [exe.clone(), exe.join("../.."), ".".into()].into_iter().find(|d| d.join("image/system").exists()).unwrap_or(exe);
+    let home = [exe.clone(), exe.join("../.."), exe.join("../share/tinydroid"), ".".into()].into_iter().find(|d| d.join("image/system").exists()).unwrap_or_else(|| exe.clone());
     let at = |p: &str| home.join(p).to_string_lossy().into_owned();
-    if o.data.is_empty() { o.data = at("storage"); }
+    // where the device keeps its own things: next to the program when that is a folder
+    // of its own, or in the home of the user when a package keeps the image beside a
+    // program that is in /usr or /opt (a place that is not its to write into)
+    if o.data.is_empty() {
+        let packed = exe.starts_with("/usr/") || exe.starts_with("/opt/");
+        o.data = if packed { let x = || std::env::var_os("XDG_DATA_HOME").map_or_else(|| format!("{}/.local/share/tinydroid", std::env::var("HOME").unwrap_or_default()), |h| format!("{}/tinydroid", h.to_string_lossy())); x() } else { at("storage") };
+    }
     #[cfg(windows)]
     {
         tinydroid_core::lang::speak(&language(&o));
