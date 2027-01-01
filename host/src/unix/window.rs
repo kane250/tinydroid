@@ -40,9 +40,14 @@ pub fn open(dev_w: i32, dev_h: i32) -> Result<(), String> {
     let win = gtk4::Window::new();
     win.set_title(Some("Tinydroid"));
     win.set_default_size(vw, vh);
+    // the window is closed: the device does not go on without it
+    win.connect_close_request(|_| { std::process::exit(0) });
     // the picture, the window for the graphics card, and the bar below
     let pic = gtk4::Picture::new();
-    pic.set_content_fit(gtk4::ContentFit::Contain);
+    // the picture fills the window, whatever its shape: no bars beside it
+    pic.set_content_fit(gtk4::ContentFit::Fill);
+    pic.set_hexpand(true);
+    pic.set_vexpand(true);
     let gl = gtk4::GLArea::new();
     gl.set_visible(false);
     // what a graphics card draws goes straight into the window of the device:
@@ -280,13 +285,11 @@ fn printable(kv: gdk::Key) -> Option<String> {
     Some(c.to_string())
 }
 
-/// Where the picture is, and how big it is there: pixels of the device
+/// Where the picture is, and how big it is there: pixels of the device. The picture fills
+/// the whole area (ContentFit::Fill), so a place in the window is one in the device.
 fn at(widget: &gtk4::Widget, x: f32, y: f32) -> (f32, f32) {
     let alloc = widget.allocation();
-    let k = (w().w as f32 / alloc.width().max(1) as f32).min(w().h as f32 / alloc.height().max(1) as f32);
-    let ox = (alloc.width() as f32 - w().w as f32 / k) / 2.;
-    let oy = (alloc.height() as f32 - w().h as f32 / k) / 2.;
-    ((x - ox) / k, (y - oy) / k)
+    (x / alloc.width().max(1) as f32 * w().w as f32, y / alloc.height().max(1) as f32 * w().h as f32)
 }
 
 /// Apply what came in, and what the window wants

@@ -889,7 +889,9 @@ fn window(o: Opt, mut m: Machine, guest: String, t0: std::time::Instant, sound: 
         let d = adb.as_mut().map_or(d, |a| d.min(a.pump(&mut m)));
         let d = talk.as_mut().map_or(d, |t| d.min(t.pump(&mut m)));
         let _ = d;
-        if d > 0 { os::sock::rest(d.min(1_000_000_000)) } else { std::thread::sleep(std::time::Duration::from_millis(2)) }
+        // the window is owed an answer at once: never sleep long here, or the mouse
+        // feels dead while the device rests (the events of the window are pumped above)
+        if d > 0 { os::sock::rest(d.min(8_000_000)) } else { std::thread::sleep(std::time::Duration::from_millis(2)) }
     }
 }
 

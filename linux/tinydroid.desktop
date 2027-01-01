@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Tinydroid
+GenericName=Android apps
+Comment=Android apps without a phone: a compatibility layer, in a window of its own
+TryExec=tinydroid
+Exec=tinydroid
+Icon=tinydroid
+Terminal=false
+Categories=Utility;Emulator;
+StartupNotify=true
