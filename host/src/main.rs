@@ -307,10 +307,13 @@ fn main() {
             eprintln!("no display of its own here: without a window, run with --script");
             std::process::exit(2);
         }
-        // packing of cold memory (host/src/cold.rs) is not turned on for a window yet: its pages
-        // meet faults that it does not answer while the window of GTK is there (on a computer
-        // without a window, packing works). A window runs with --no-pack until that is repaired.
+
+        // packing of cold memory (host/src/cold.rs) is not turned on for a window yet:
+        // its pages meet faults that it does not answer while the window of GTK is
+        // there (on a computer without a window, packing works). What breaks is
+        // not found yet. A window runs with --no-pack; a headless run packs.
         o.nopack = true;
+
 
     }
     #[cfg(target_arch = "x86_64")]
@@ -816,6 +819,9 @@ fn run(mut o: Opt, raw: Vec<String>) -> Result<(), String> {
 fn window(o: Opt, mut m: Machine, guest: String, t0: std::time::Instant, sound: std::rc::Rc<std::cell::RefCell<Sound>>, mut adb: Option<adb::Adb>) -> Result<(), String> {
     use os::window as w;
     w::open(o.cfg.w, o.cfg.h)?;
+    // GTK may have heard about signals while it was initialised: the handler of
+    // the device is asked for again, so that a fault of the device is answered
+    os::page::catch();
     sound.borrow_mut().on = true;
     let mut talk = if o.console { console::Talk::new(&mut m, 0) } else { None };
     let same = || { let (mut v, mut a) = (vec![], std::env::args().skip(1)); while let Some(x) = a.next() { if ["--open", "--age", "--adb-fds"].contains(&x.as_str()) { a.next(); } else { v.push(x); } } v };

@@ -103,10 +103,17 @@ impl Driver for Egl {
     /// What was drawn there is to be seen. Inside the GtkGLArea it swaps itself: whoever looks at the
     /// window then sees it. Otherwise: swap now.
     fn show(&mut self, _look: &dyn Fn(i32, i32) -> u32) -> bool {
-        if IN_AREA.swap(false, std::sync::atomic::Ordering::Relaxed) { return false; }
-        let Some((dpy, _, surf)) = cap() else { return false };
-        unsafe { (self.f.cur)(dpy, surf, surf, 0) != 0 && egl_swap(dpy, surf) }
+        // what was drawn goes into the window when the GtkGLArea draws (swap_now)
+        IN_AREA.store(true, std::sync::atomic::Ordering::Relaxed);
+        false
     }
+}
+
+/// Swap what was drawn into the window of the device, inside the GtkGLArea: the
+/// picture of the card goes straight into it. Called when the GtkGLArea draws.
+pub fn swap_now() -> bool {
+    let Some((dpy, _, surf)) = cap() else { return false };
+    unsafe { egl_swap(dpy, surf) }
 }
 
 /// eglSwapBuffers, asked for when it is needed

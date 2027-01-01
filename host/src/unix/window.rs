@@ -18,6 +18,7 @@ enum In { Touch(i32, f32, f32), Wheel(f32, f32, f32, f32, bool), Key(bool, i32, 
 pub struct W {
     win: gtk4::Window,
     pic: gtk4::Picture,
+    gl: gtk4::GLArea,
     typing: bool,
     w: i32,
     h: i32,
@@ -42,8 +43,17 @@ pub fn open(dev_w: i32, dev_h: i32) -> Result<(), String> {
     // the picture, the window for the graphics card, and the bar below
     let pic = gtk4::Picture::new();
     pic.set_content_fit(gtk4::ContentFit::Contain);
+    let gl = gtk4::GLArea::new();
+    gl.set_visible(false);
+    // what a graphics card draws goes straight into the window of the device:
+    // the surface of the GtkGLArea is used by the driver of the card
+    gl.connect_render(|_, _| {
+        // the first time: the window of the card is taken; then: what was drawn goes into it
+        if super::gl::capture() || super::gl::swap_now() { glib::Propagation::Proceed } else { glib::Propagation::Stop }
+    });
     let area = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
     area.append(&pic);
+    area.append(&gl);
     let bar = gtk4::Box::new(gtk4::Orientation::Horizontal, 6);
     let back = gtk4::Button::with_label("Back");
     back.set_width_request(80);
@@ -96,6 +106,7 @@ pub fn open(dev_w: i32, dev_h: i32) -> Result<(), String> {
     win.set_child(Some(&over));
     // ---- input on the picture ----
     install_on(pic.upcast_ref::<gtk4::Widget>());
+    install_on(gl.upcast_ref::<gtk4::Widget>());
     // ---- files that are dropped on it ----
     let target = gtk4::DropTarget::new(glib::Type::STRING, gdk::DragAction::COPY);
     target.connect_drop_notify(|t| {
@@ -109,7 +120,7 @@ pub fn open(dev_w: i32, dev_h: i32) -> Result<(), String> {
         }
     });
     win.add_controller(target);
-    unsafe { W_ = Some(W { win, pic, typing: false, w: dev_w, h: dev_h, px: Default::default() }) };
+    unsafe { W_ = Some(W { win, pic, gl, typing: false, w: dev_w, h: dev_h, px: Default::default() }) };
     w().win.present();
     Ok(())
 }
@@ -134,6 +145,12 @@ fn install_on(widget: &gtk4::Widget) {
 
 /// Where the device keeps its things
 pub fn data() -> String { std::env::var("TINYDROID_DATA").unwrap_or_default() }
+
+/// What an input method of this computer works on: its text goes into the device.
+/// (gtk4-rs 0.10 gives a key without the event that an input method wants to look
+/// at, so what can be typed is found here; the candidates of an input method are
+/// a thing of a later version)
+static IM_: Option<gtk4::IMMulticontext> = None;
 
 /// One of the keys of the device: down and up
 fn key(k: i32) { INPUT.lock().unwrap().push(In::Key(false, k, 0)); INPUT.lock().unwrap().push(In::Key(true, k, 0)); }
@@ -197,9 +214,14 @@ fn texture(px: &[u8], w: usize, h: usize) -> Option<gdk::Texture> {
     Some(gdk::MemoryTexture::new(w as i32, h as i32, gdk::MemoryFormat::R8g8b8a8, &b, w * 4).upcast())
 }
 
-/// A graphics card draws: what it draws goes through `show` as pixels (the window
-/// for it, inside the GtkGLArea, is a thing of its own that comes later)
-pub fn use_gl() {}
+/// A graphics card draws: the window for it is used from now on
+pub fn use_gl() {
+    let me = w();
+    me.gl.set_visible(true);
+    me.pic.set_visible(false);
+    me.gl.queue_resize();
+    me.gl.queue_draw();
+}
 
 /// What the window wants now
 pub fn asks() -> Vec<Ask> { std::mem::take(&mut ASKS.lock().unwrap()) }
