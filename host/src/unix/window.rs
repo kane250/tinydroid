@@ -94,7 +94,10 @@ pub fn open(dev_w: i32, dev_h: i32) -> Result<(), String> {
     let mid = gtk4::Box::new(gtk4::Orientation::Vertical, 6);
     mid.append(&area);
     mid.append(&bar);
-    // a word about what the device did, over the picture
+    // a word about what the device did: at the top, folded away until there is one.
+    // An Overlay was tried before, but a child of it that is folded (the toast) still
+    // stands in the way of the mouse there: this one is part of the column, where
+    // nothing is hidden behind it.
     let toast_r = gtk4::Revealer::new();
     toast_r.set_transition_type(gtk4::RevealerTransitionType::Crossfade);
     let toast_b = gtk4::InfoBar::new();
@@ -105,10 +108,10 @@ pub fn open(dev_w: i32, dev_h: i32) -> Result<(), String> {
     unsafe { LABEL = Some(tl.clone()); }
     toast_r.set_child(Some(&toast_b));
     unsafe { REVEALER = Some(toast_r.clone()); }
-    let over = gtk4::Overlay::new();
-    over.set_child(Some(&mid));
-    over.add_overlay(&toast_r);
-    win.set_child(Some(&over));
+    let all = gtk4::Box::new(gtk4::Orientation::Vertical, 0);
+    all.append(&toast_r);
+    all.append(&mid);
+    win.set_child(Some(&all));
     // ---- input on the picture ----
     install_on(pic.upcast_ref::<gtk4::Widget>());
     install_on(gl.upcast_ref::<gtk4::Widget>());
