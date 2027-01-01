@@ -308,11 +308,21 @@ fn main() {
             std::process::exit(2);
         }
 
+        // packing of cold memory (host/src/cold.rs) is not turned on for a window yet.
+        // Two races were found and fixed (a handler of fs.rs that ended the process on
+        // any fault; the heap pages of the window libraries were refused by the
+        // handler): with them, thousands of faults are answered and a run mostly goes
+        // on, but now and then a page that a file is mapped into is answered late
+        // while the packer has the lock, and the device ends (coredumps: lock_pages
+        // against the worker threads of GLib; pack_fast on a page of a DEX). A
+        // window runs with --no-pack until that last one is repaired; a headless
+        // run packs.
+        o.nopack = true;
+
         // packing of cold memory (host/src/cold.rs) is not turned on for a window yet:
         // its pages meet faults that it does not answer while the window of GTK is
         // there (on a computer without a window, packing works). What breaks is
         // not found yet. A window runs with --no-pack; a headless run packs.
-        o.nopack = true;
 
 
     }

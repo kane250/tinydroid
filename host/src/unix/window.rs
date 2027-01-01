@@ -150,8 +150,6 @@ pub fn data() -> String { std::env::var("TINYDROID_DATA").unwrap_or_default() }
 /// (gtk4-rs 0.10 gives a key without the event that an input method wants to look
 /// at, so what can be typed is found here; the candidates of an input method are
 /// a thing of a later version)
-static IM_: Option<gtk4::IMMulticontext> = None;
-
 /// One of the keys of the device: down and up
 fn key(k: i32) { INPUT.lock().unwrap().push(In::Key(false, k, 0)); INPUT.lock().unwrap().push(In::Key(true, k, 0)); }
 

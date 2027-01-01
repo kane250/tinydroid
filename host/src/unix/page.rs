@@ -18,6 +18,9 @@ unsafe fn raw(n: libc::c_long, a: usize, b: usize, c: usize, d: usize) -> isize 
     r
 }
 /// This thread. The kernel is asked only once: the lock of cold.rs is taken for each page that somebody comes back for
+/// Where the heap of this process ends now (its first page is what `prepare` found).
+pub fn me_end() -> usize { unsafe { libc::sbrk(0) as usize } }
+
 pub fn me() -> i32 {
     std::thread_local! { static ME: std::cell::Cell<i32> = const { std::cell::Cell::new(0) }; }
     ME.with(|m| { if m.get() == 0 { m.set(unsafe { raw(libc::SYS_gettid, 0, 0, 0, 0) as i32 }); } m.get() })
@@ -156,7 +159,15 @@ static BLOKS: AtomicUsize = AtomicUsize::new(0);
 /// Where they are, and how many pages of that place are in use
 pub fn bloks() -> (usize, usize) { let l = BLOK.load(Ordering::Relaxed); (l, BLOKS.load(Ordering::Relaxed).saturating_sub(l) / PAGE) }
 /// Hear about faults from now on.
+/// Where the trace of faults goes while somebody asks for it (TINYDROID_SIG): a file
+/// that is only written to with the calls of the kernel, so that a fault may be asked about there.
+static SIG: AtomicI32 = AtomicI32::new(-1);
+
 pub fn catch() {
+    if std::env::var_os("TINYDROID_SIG").is_some() {
+        let fd = unsafe { libc::open(c"/tmp/segv.log".as_ptr(), libc::O_WRONLY | libc::O_CREAT | libc::O_APPEND | libc::O_CLOEXEC, 0o600) };
+        SIG.store(fd, Ordering::Relaxed);
+    }
     static ONCE: AtomicBool = AtomicBool::new(false);
     if ONCE.swap(true, Ordering::Relaxed) { return; }
     unsafe {
@@ -193,40 +204,33 @@ unsafe fn fell(a: usize, ctx: *mut libc::c_void) {
 extern "C" fn segv(_: i32, i: *mut libc::siginfo_t, _ctx: *mut libc::c_void) {
     unsafe {
         let a = (*i).si_addr() as usize;
-        #[cfg(all(feature = "trace", target_arch = "x86_64"))]
-        crate::prof::asked(a, _ctx);
-        #[cfg(all(feature = "trace", target_arch = "x86_64"))]
-        let _by = crate::prof::by(_ctx);
-        // code of an app that touched what is not there: asked first, whatever the place
+        let tid = raw(libc::SYS_gettid, 0, 0, 0, 0) as i32;
+        let rip = if _ctx.is_null() { 0 } else { *((_ctx as usize + 168) as *const usize) };
+        say(SIG.load(Ordering::Relaxed), b'E', tid as usize, a, rip);
+        // a page of cold memory, whoever touched it: the malloc heap of this process is
+        // packed too, and the libraries of this computer (the window among them) draw
+        // from it, so their faults are answered here as well, on their own thread
+        if fault(a) { say(SIG.load(Ordering::Relaxed), b'f', tid as usize, a, 0); return; }
+        if tinydroid_core::ghost::fault(a) || tinydroid_core::ghost::there(a) { say(SIG.load(Ordering::Relaxed), b'g', tid as usize, a, 0); return; }
+        // code of an app that touched what is not there
         #[cfg(target_arch = "x86_64")]
-        if super::code::resume(_ctx, a) { return; }
-        // a fault of something that is not the device's own (the window, a library of
-        // this computer): whoever was asked before gets it, without a word from us
-        if !device_ours(a) {
-            #[allow(static_mut_refs)]
-            libc::sigaction(libc::SIGSEGV, OLD.as_ptr(), std::ptr::null_mut());
-            return;
-        }
-        // ghost.rs needs the lock of the device to find out, so it is asked last
-        if fault(a) || tinydroid_core::ghost::fault(a) || tinydroid_core::ghost::there(a) { return; }
+        if super::code::resume(_ctx, a) { say(SIG.load(Ordering::Relaxed), b'c', tid as usize, a, 0); return; }
         // not ours: whoever was asked before gets the next try. Whoever has to find out why wants to know where it was
+        say(SIG.load(Ordering::Relaxed), b'X', tid as usize, a, rip);
         fell(a, _ctx);
         #[allow(static_mut_refs)]
         libc::sigaction(libc::SIGSEGV, OLD.as_ptr(), std::ptr::null_mut());
     }
 }
 
-/// Is this place one of the device's: the arena of the guest, its heap, the ghost
-/// space, or the blocks of native code?
-fn device_ours(a: usize) -> bool {
-    let (lo, len) = super::fs::arena();
-    if len > 0 && a >= lo && a < lo + len * PAGE { return true }
-    let (lo, len) = super::fs::cage();
-    if len > 0 && a >= lo && a < lo + len * PAGE { return true }
-    let (lo, len) = ghosts();
-    if len > 0 && a >= lo && a < lo + len * PAGE { return true }
-    let (lo, len) = bloks();
-    len > 0 && a >= lo && a < lo + len * PAGE
+/// A line of the trace of faults, written with the calls of the kernel only.
+unsafe fn say(fd: i32, what: u8, tid: usize, a: usize, b: usize) {
+    if fd < 0 { return }
+    let mut s = [0u8; 90];
+    let mut n = 0;
+    let h = |s: &mut [u8; 90], n: &mut usize, v: usize, w: usize| { for k in (0..w).rev() { s[*n] = b"0123456789abcdef"[(v >> (k * 4)) & 15]; *n += 1 } };
+    s[n] = what; n += 1; s[n] = b' '; n += 1; h(&mut s, &mut n, tid, 5); s[n] = b' '; n += 1; h(&mut s, &mut n, a, 12); s[n] = b' '; n += 1; h(&mut s, &mut n, b, 12); s[n] = b'\n'; n += 1;
+    libc::write(fd, s.as_ptr() as *const _, n);
 }
 
 // ---- C functions that hand memory to the kernel ----

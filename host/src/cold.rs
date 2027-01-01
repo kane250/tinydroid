@@ -1091,6 +1091,11 @@ pub fn fault(a: usize) -> bool {
         use std::io::Write;
         let _ = writeln!(f, "{:x} -> {:?}", a, r);
     }
+    if std::env::var_os("TINYDROID_COLD_LOG").is_some() {
+        let mut f = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/cold.log").unwrap();
+        use std::io::Write;
+        let _ = writeln!(f, "{:x} -> {:?}", a, r);
+    }
     r
 }
 /// Everything opens and stays open: the graphics card draws, its driver hands memory of games to the kernel without asking
