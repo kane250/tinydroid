@@ -1085,7 +1085,13 @@ fn read(a: usize, n: usize, to: *mut u8) {
 pub fn fault(a: usize) -> bool {
     if !ON.load(Ordering::Relaxed) { return false; }
     let c = unsafe { &mut *C };
-    match c.index(a) { Some(i) => { hold(); let ok = unsafe { c.open(i) }; release(); ok } None => false }
+    let r = match c.index(a) { Some(i) => { hold(); let ok = unsafe { c.open(i) }; release(); ok } None => false };
+    if std::env::var_os("TINYDROID_COLD_LOG").is_some() {
+        let mut f = std::fs::OpenOptions::new().create(true).append(true).open("/tmp/cold.log").unwrap();
+        use std::io::Write;
+        let _ = writeln!(f, "{:x} -> {:?}", a, r);
+    }
+    r
 }
 /// Everything opens and stays open: the graphics card draws, its driver hands memory of games to the kernel without asking
 /// us, and with games as heavy as that nobody counts megabytes.

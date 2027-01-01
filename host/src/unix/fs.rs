@@ -98,14 +98,6 @@ pub fn hide(a: usize, n: usize) {
     if a & 0xfff != 0 { return; }
     unsafe { libc::mprotect(a as *mut _, up(n), 0); }
     tinydroid_core::mem::add(a, n, a as u32, |_, o, p, n| { if WATCH.load(std::sync::atomic::Ordering::Relaxed) == p as usize - o as usize { eprintln!("FILL {o:x}\n{}", std::backtrace::Backtrace::force_capture()); } unsafe { libc::mprotect(p as *mut _, up(n), 1); } });
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    ONCE.call_once(|| unsafe {
-        extern "C" fn bad(_: i32, i: *mut libc::siginfo_t, _: *mut libc::c_void) { eprintln!("SIGSEGV at {:p}\n{}", unsafe { (*i).si_addr() }, std::backtrace::Backtrace::force_capture()); std::process::exit(139); }
-        let mut s: libc::sigaction = std::mem::zeroed();
-        s.sa_sigaction = bad as *const () as usize;
-        s.sa_flags = libc::SA_SIGINFO;
-        libc::sigaction(libc::SIGSEGV, &s, std::ptr::null_mut());
-    });
 }
 /// Drop what can be read again from a file and, if `deep`, pages that hold only zeros and what is free in the program's heap.
 /// The first is done in parts of about `most` ns: a hundred megabytes of them take longer than a picture may. The second goes through lists that lie all over the heap.

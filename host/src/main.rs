@@ -307,9 +307,11 @@ fn main() {
             eprintln!("no display of its own here: without a window, run with --script");
             std::process::exit(2);
         }
-        // packing of cold memory (host/src/cold.rs) meets a fault of the window here that it
-        // cannot answer yet: a window without it, until that is repaired
+        // packing of cold memory (host/src/cold.rs) is not turned on for a window yet: its pages
+        // meet faults that it does not answer while the window of GTK is there (on a computer
+        // without a window, packing works). A window runs with --no-pack until that is repaired.
         o.nopack = true;
+
     }
     #[cfg(target_arch = "x86_64")]
     if jit { tinydroid_core::a64::jit::offer(os::translate); tinydroid_core::dj::offer(os::java_code); }
@@ -825,6 +827,9 @@ fn window(o: Opt, mut m: Machine, guest: String, t0: std::time::Instant, sound: 
         leave(m);
         os::again(&v)
     };
+    // packing of cold memory (host/src/cold.rs) is not turned on for a window yet: its pages
+    // meet faults that it answers on a computer where the window of GTK lies in the way
+    // (diagnosis: the fault is there, but the answer of cold.rs does not reach it)
     let mut close: Option<std::time::Instant> = None;
     let mut next = std::time::Instant::now();
     loop {
@@ -937,6 +942,9 @@ fn window(o: Opt, mut m: Machine, guest: String, t0: std::time::Instant, sound: 
     let (mut drawn, mut coarse) = (0u32, 0u32);
     // it has more pixels than usual, and for so many seconds, less those when it did, the card has not kept up
     let (mut behind, mut heavy) = (0u32, false);
+    // packing of cold memory (host/src/cold.rs) is not turned on for a window yet: its pages
+    // meet faults that it answers on a computer where the window of GTK lies in the way
+    // (diagnosis: the fault is there, but the answer of cold.rs does not reach it)
     let mut close: Option<std::time::Instant> = None;
     // what became of the app before this one
     let mut died = o.died.as_ref().map(|c| tr!("The app stopped while opening (code {0}).", c)).or_else(|| Some(match (o.rose? == os::STUCK, o.open.is_some()) {
