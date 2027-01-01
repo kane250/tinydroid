@@ -1,7 +1,7 @@
 //! The socket under the Android Debug Bridge (tinydroid_core::adb speaks it). It listens on this
 //! computer only. Nothing blocks and there is no thread: the loop of the program calls `pump`.
 use crate::os::sock::{self, Sock};
-use crate::serve::{back, raw};
+use crate::fds::{back, raw};
 use tinydroid_core::adb::{Conn, Side};
 use tinydroid_core::machine::Machine;
 use std::net::*;

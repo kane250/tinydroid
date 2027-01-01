@@ -12,9 +12,9 @@ Tinydroid is developed on Linux, x86-64 (Ubuntu 24.04 and Debian 13). On Windows
     tools/dev/siapkan.sh                        # Google's build tools and the system image
     tools/dev/java.sh                           # the system services and the home screen, in Java
     cargo build --profile quick -p tinydroid    # the program
-    target/quick/tinydroid --serve 8080 --net
+    target/quick/tinydroid --net
 
-Then open http://localhost:8080. [usage.md](usage.md) says how to go on from there, [testing.md](testing.md) how to run the tests.
+A window opens with the home screen in it. [usage.md](usage.md) says how to go on from there, [testing.md](testing.md) how to run the tests.
 
 A stable Rust from the last months is fine; 1.97 and 1.99 are known to work. A computer with 8 GB of RAM and 5 GB of free disk is enough.
 

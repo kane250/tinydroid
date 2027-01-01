@@ -30,9 +30,10 @@ It is experimental. Most of the open-source apps we tried work, some do not: see
 
 **Linux** (x86-64): unpack the `.tar.xz` from the same place or [build it](docs/building.md), then
 
-    ./tinydroid --serve 8080 --net
+    ./tinydroid --net
 
-and open http://localhost:8080.
+A window of its own opens with the home screen in it. Drag an APK onto it, or
+Install APK… to open one. (Without a display, run with `--script`.)
 
 **Browser**: the same runtime as WebAssembly, slower, without a JIT. See [building.md](docs/building.md).
 

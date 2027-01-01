@@ -197,16 +197,36 @@ extern "C" fn segv(_: i32, i: *mut libc::siginfo_t, _ctx: *mut libc::c_void) {
         crate::prof::asked(a, _ctx);
         #[cfg(all(feature = "trace", target_arch = "x86_64"))]
         let _by = crate::prof::by(_ctx);
-        // ghost.rs needs the lock of the device to find out, so it is asked last
-        if fault(a) || tinydroid_core::ghost::fault(a) || tinydroid_core::ghost::there(a) { return; }
-        // code of an app that touched what is not there
+        // code of an app that touched what is not there: asked first, whatever the place
         #[cfg(target_arch = "x86_64")]
         if super::code::resume(_ctx, a) { return; }
+        // a fault of something that is not the device's own (the window, a library of
+        // this computer): whoever was asked before gets it, without a word from us
+        if !device_ours(a) {
+            #[allow(static_mut_refs)]
+            libc::sigaction(libc::SIGSEGV, OLD.as_ptr(), std::ptr::null_mut());
+            return;
+        }
+        // ghost.rs needs the lock of the device to find out, so it is asked last
+        if fault(a) || tinydroid_core::ghost::fault(a) || tinydroid_core::ghost::there(a) { return; }
         // not ours: whoever was asked before gets the next try. Whoever has to find out why wants to know where it was
         fell(a, _ctx);
         #[allow(static_mut_refs)]
         libc::sigaction(libc::SIGSEGV, OLD.as_ptr(), std::ptr::null_mut());
     }
+}
+
+/// Is this place one of the device's: the arena of the guest, its heap, the ghost
+/// space, or the blocks of native code?
+fn device_ours(a: usize) -> bool {
+    let (lo, len) = super::fs::arena();
+    if len > 0 && a >= lo && a < lo + len * PAGE { return true }
+    let (lo, len) = super::fs::cage();
+    if len > 0 && a >= lo && a < lo + len * PAGE { return true }
+    let (lo, len) = ghosts();
+    if len > 0 && a >= lo && a < lo + len * PAGE { return true }
+    let (lo, len) = bloks();
+    len > 0 && a >= lo && a < lo + len * PAGE
 }
 
 // ---- C functions that hand memory to the kernel ----
