@@ -195,22 +195,28 @@ pub fn turned(tw: i32, th: i32) {
 
 /// New pixels for `part` of the screen, `stride` bytes a line, RGBA
 pub fn show(all: &IRect, part: &IRect, px: &[u8], stride: usize, more: bool) {
-    if std::env::var_os("TINYDROID_NO_SHOW").is_some() { return; }
-    let need = (all.w() * all.h() * 4) as usize;
     let me = w();
-    if me.px.borrow().len() < need { me.px.borrow_mut().resize(need, 0); }
+    let (dw, dh) = (me.w as usize, me.h as usize);
     {
+        // the whole picture of the device, in its own pixels: parts come at the place
+        // where they belong (as absolute places of the device, like the window of
+        // Windows reads them), so that a small change lands where it is, not at the
+        // corner
         let buf = &mut me.px.borrow_mut();
-        let pw = all.w() as usize;
+        if buf.len() < dw * dh * 4 { buf.resize(dw * dh * 4, 0); }
         for y in 0..part.h() as usize {
-            let at = ((part.t + y as i32 - all.t) as usize) * pw * 4 + (part.l - all.l) as usize * 4;
+            let at = (part.t as usize + y).min(dh.saturating_sub(1)) * dw * 4 + part.l as usize * 4;
             let src = &px[y * stride..][..part.w() as usize * 4];
-            buf[at..at + src.len()].copy_from_slice(src);
+            if at + src.len() <= buf.len() { buf[at..at + src.len()].copy_from_slice(src); }
         }
+        let _ = all;
     }
-    let _ = more;
-    if me.px.borrow().len() == need {
-        if let Some(t) = texture(&me.px.borrow(), all.w() as usize, all.h() as usize) { me.pic.set_paintable(Some(&t)); me.pic.queue_draw(); }
+    // the picture is shown when the frame is complete (the last part of it says so)
+    if !more {
+        let b = me.px.borrow();
+        if b.len() == dw * dh * 4 {
+            if let Some(t) = texture(&b, dw, dh) { me.pic.set_paintable(Some(&t)); me.pic.queue_draw(); }
+        }
     }
 }
 
